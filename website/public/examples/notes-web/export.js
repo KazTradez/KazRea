@@ -30,12 +30,18 @@ button.addEventListener("click", async () => {
         ...notes.map((note) => `${note.id},${quote(note.title)}`),
       ].join("\n") + "\n";
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "notes.csv";
-    link.click();
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "notes.csv";
+      link.click();
+    } catch {
+      URL.revokeObjectURL(url);
+      throw new Error("Could not start the notes.csv download. Try exporting again.");
+    }
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = `Exported ${notes.length} notes to notes.csv.`;
+    const count = `${notes.length} ${notes.length === 1 ? "note" : "notes"}`;
+    status.textContent = `Requested download of notes.csv (${count}). Check your browser’s downloads.`;
   } catch (error) {
     status.textContent = controller.signal.aborted
       ? "Loading notes timed out. Try exporting again."

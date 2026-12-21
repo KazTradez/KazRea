@@ -57,7 +57,7 @@ for (const phase of ["headers", "body"]) {
     await click();
     assert.equal(downloads, 1);
     assert.equal(calls, 2);
-    assert.match(status.textContent, /Exported 0 notes/);
+    assert.match(status.textContent, /Requested download of notes\.csv \(0 notes\)/);
     assert.ok(![...timers.values()].includes(30_000));
   });
 }
