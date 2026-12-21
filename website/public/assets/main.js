@@ -2,6 +2,8 @@ async function initializeWebsite() {
   const { t } = await import("./i18n.js");
 
   function initializeCopyButtons() {
+    let latest = 0;
+    let resetPrevious = null;
     document.querySelectorAll("[data-copy]").forEach((button) => {
       const label = button.textContent;
       button.addEventListener("click", async () => {
@@ -11,6 +13,12 @@ async function initializeWebsite() {
         if (target === null) return;
 
         const status = document.getElementById("copy-status");
+        const revision = ++latest;
+        resetPrevious?.();
+        resetPrevious = () => {
+          button.textContent = label;
+        };
+        if (status !== null) status.textContent = "";
         const content = target.textContent.trim();
         const text =
           target.closest(".terminal-prompt") === null
@@ -18,17 +26,19 @@ async function initializeWebsite() {
             : content.replace(/\s+/g, " ");
         try {
           await navigator.clipboard.writeText(text);
+          if (revision !== latest) return;
           button.textContent = t("Copied");
           if (status !== null)
             status.textContent = t("Code copied to clipboard.");
         } catch {
+          // A late permission refusal must not select a previous snippet.
+          if (revision !== latest) return;
+          const selection = window.getSelection();
+          if (selection === null) return;
           const range = document.createRange();
           range.selectNodeContents(target);
-          const selection = window.getSelection();
-          if (selection !== null) {
-            selection.removeAllRanges();
-            selection.addRange(range);
-          }
+          selection.removeAllRanges();
+          selection.addRange(range);
           button.textContent = t("Selected");
           if (status !== null)
             status.textContent = t(
@@ -37,7 +47,7 @@ async function initializeWebsite() {
         }
 
         window.setTimeout(() => {
-          button.textContent = label;
+          if (revision === latest) button.textContent = label;
         }, 2000);
       });
     });
