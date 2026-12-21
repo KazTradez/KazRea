@@ -1,4 +1,10 @@
-document.querySelector("#export").addEventListener("click", async () => {
+const button = document.querySelector("#export");
+let pending = false;
+
+button.addEventListener("click", async () => {
+  if (pending) return;
+  pending = true;
+  button.disabled = true;
   const status = document.querySelector("#status");
   try {
     const response = await fetch("./notes.json");
@@ -20,5 +26,8 @@ document.querySelector("#export").addEventListener("click", async () => {
     status.textContent = `Exported ${notes.length} notes to notes.csv.`;
   } catch (error) {
     status.textContent = error.message;
+  } finally {
+    pending = false;
+    button.disabled = false;
   }
 });
