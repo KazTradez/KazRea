@@ -6,8 +6,11 @@ button.addEventListener("click", async () => {
   pending = true;
   button.disabled = true;
   const status = document.querySelector("#status");
+  const controller = new AbortController();
+  const deadline = window.setTimeout(() => controller.abort(), 30_000);
+  status.textContent = "Preparing notes.csv…";
   try {
-    const response = await fetch("./notes.json");
+    const response = await fetch("./notes.json", { signal: controller.signal });
     if (!response.ok)
       throw new Error(`Notes request failed: ${response.status}`);
     const data = await response.json();
@@ -34,8 +37,11 @@ button.addEventListener("click", async () => {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     status.textContent = `Exported ${notes.length} notes to notes.csv.`;
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = controller.signal.aborted
+      ? "Loading notes timed out. Try exporting again."
+      : error.message;
   } finally {
+    window.clearTimeout(deadline);
     pending = false;
     button.disabled = false;
   }
