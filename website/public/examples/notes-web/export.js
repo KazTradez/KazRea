@@ -10,7 +10,16 @@ button.addEventListener("click", async () => {
     const response = await fetch("./notes.json");
     if (!response.ok)
       throw new Error(`Notes request failed: ${response.status}`);
-    const { notes } = await response.json();
+    const data = await response.json();
+    const notes = data?.notes;
+    if (
+      !Array.isArray(notes) ||
+      !notes.every(
+        (note) => Number.isSafeInteger(note?.id) && typeof note.title === "string",
+      )
+    ) {
+      throw new Error("Invalid notes data; no CSV was exported.");
+    }
     const quote = (value) => `"${String(value).replaceAll('"', '""')}"`;
     const csv =
       [
