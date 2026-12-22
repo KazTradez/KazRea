@@ -386,7 +386,7 @@
       "qs": "6.16.0"
     },
     "vitepress": {
-      "vite": "6.4.4"
+      "vite": "6.4.6"
     }
   },
   "devDependencies": {
