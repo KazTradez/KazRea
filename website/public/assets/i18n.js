@@ -9,12 +9,18 @@ export function t(message, values = {}) {
   );
 }
 
-document.querySelectorAll("[data-language]").forEach((link) => {
-  link.addEventListener("click", () => {
-    const target = new URL(link.href);
-    target.hash = window.location.hash;
-    link.href = target.href;
-  });
+const languageLinks = document.querySelectorAll("[data-language]");
+const syncFragment = (link) => {
+  const target = new URL(link.href);
+  target.hash = window.location.hash;
+  link.href = target.href;
+};
+const syncLanguageLinks = () => languageLinks.forEach(syncFragment);
+// A context-menu open, middle-click or copied link does not fire a click handler.
+syncLanguageLinks();
+window.addEventListener("hashchange", syncLanguageLinks);
+languageLinks.forEach((link) => {
+  link.addEventListener("click", () => syncFragment(link));
 });
 
 const picker = document.querySelector(".language-picker");
