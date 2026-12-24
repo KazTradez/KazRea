@@ -45,12 +45,13 @@
   const initializeToggle = async () => {
     const button = document.querySelector("[data-theme-toggle]");
     if (button === null) return;
-    const { t } = await import("./i18n.js");
+    // Keep the basic control available if localization is slow or fails.
+    let labels = {
+      dark: "Switch to light mode",
+      light: "Switch to dark mode",
+    };
     const updateLabel = () => {
-      const label =
-        root.dataset.theme === "dark"
-          ? t("Switch to light mode")
-          : t("Switch to dark mode");
+      const label = root.dataset.theme === "dark" ? labels.dark : labels.light;
       button.setAttribute("aria-label", label);
       button.title = label;
     };
@@ -66,6 +67,26 @@
     });
     updateLabel();
     button.hidden = false;
+    try {
+      const { t } = await import("./i18n.js");
+      const translated = {
+        dark: t("Switch to light mode"),
+        light: t("Switch to dark mode"),
+      };
+      if (
+        Object.values(translated).some(
+          (label) => typeof label !== "string" || !label.trim(),
+        )
+      ) {
+        throw new Error("Invalid theme toggle labels");
+      }
+      // Update both directions together and use the current (possibly changed)
+      // theme, rather than the choice from before the import started.
+      labels = translated;
+      updateLabel();
+    } catch (cause) {
+      console.error("Theme toggle localization failed", cause);
+    }
   };
   document.addEventListener("DOMContentLoaded", () => {
     initializeToggle().catch((cause) => {
