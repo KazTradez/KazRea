@@ -1,3 +1,9 @@
+/** Validate listed Git test paths, including tracked paths missing on disk. */
+export function inspectExpectedTestPaths(
+  listedPaths: readonly string[],
+  root: string,
+): Promise<string[]>;
+
 /** Compare actual Vitest discovery with repository-owned test paths. */
 export function compareTestDiscovery(
   expectedPaths: readonly string[],
