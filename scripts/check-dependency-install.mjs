@@ -2,6 +2,38 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const REMEDIATION = "Run `npm ci`, then retry.";
+const RUNTIME_REMEDIATION =
+  "Use the Node.js version pinned in .nvmrc, then retry.";
+
+// Dec 9 security releases cover Node 22 and 24. The Dec 17 Node 26
+// critical JSON parser fix requires 26.15.1. Check before JSON.parse.
+// https://nodejs.org/en/blog/vulnerability/december-2026-security-releases
+// https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability
+const NODE_SECURITY_FLOORS = new Map([
+  [22, [24, 0]],
+  [24, [24, 0]],
+  [26, [15, 1]],
+]);
+
+/** A source-only build guard; no semver dependency or lockfile reads needed. */
+export const nodeRuntimeProblem = (version) => {
+  const match =
+    typeof version === "string"
+      ? /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u.exec(version)
+      : null;
+  if (!match || match[0] !== version)
+    return "Expected a stable Node.js major.minor.patch version.";
+  const [major, minor, patch] = match.slice(1).map(Number);
+  if (![major, minor, patch].every(Number.isSafeInteger))
+    return "Invalid Node.js version.";
+  const floor = NODE_SECURITY_FLOORS.get(major);
+  if (!floor)
+    return `Node.js ${version} is not a reviewed build runtime; use a supported 22, 24 or 26 release line.`;
+  const [requiredMinor, requiredPatch] = floor;
+  if (minor < requiredMinor || (minor === requiredMinor && patch < requiredPatch))
+    return `Node.js ${version} is below the build security floor ${major}.${requiredMinor}.${requiredPatch}.`;
+  return null;
+};
 
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 
@@ -35,6 +67,12 @@ export const dependencyInstallProblems = (rootLock, installedLock) => {
 };
 
 const main = async () => {
+  const runtimeProblem = nodeRuntimeProblem(process.versions.node);
+  if (runtimeProblem !== null) {
+    process.stderr.write(`${runtimeProblem}\n${RUNTIME_REMEDIATION}\n`);
+    process.exitCode = 1;
+    return;
+  }
   const root = process.cwd();
   try {
     const [rootLock, installedLock] = await Promise.all([
