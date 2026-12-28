@@ -8,6 +8,7 @@ import {
   symlink,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
@@ -95,6 +96,40 @@ describe("dependency install freshness", () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("alpha: installed 0.9.0, expected 1.0.0");
+  });
+
+  it("checks a linked script entrypoint without running when imported", async () => {
+    const root = await fixture("0.9.0");
+    const actualDirectory = join(root, "script source");
+    const linkedDirectory = join(root, "linked source");
+    await mkdir(actualDirectory);
+    await copyFile(script, join(actualDirectory, "check-dependency-install.mjs"));
+    await symlink(
+      actualDirectory,
+      linkedDirectory,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    const linkedScript = join(linkedDirectory, "check-dependency-install.mjs");
+    const result = spawnSync(process.execPath, [linkedScript], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("alpha: installed 0.9.0, expected 1.0.0");
+
+    const imported = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `await import(${JSON.stringify(pathToFileURL(linkedScript).href)})`,
+      ],
+      { cwd: root, encoding: "utf8" },
+    );
+    expect(imported.status, imported.stderr).toBe(0);
+    expect(imported.stderr).not.toContain(
+      "Direct dependency installation is stale",
+    );
   });
 
   it("checks installed dependencies before restoring a cached build", async () => {

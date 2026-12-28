@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const REMEDIATION = "Run `npm ci`, then retry.";
 
@@ -58,4 +57,6 @@ const main = async () => {
   }
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+// Use the native entrypoint flag (available on every supported Node version);
+// argv and the module URL can differ when a checkout is reached via a link.
+if (import.meta.main) await main();
