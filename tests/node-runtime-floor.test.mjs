@@ -76,3 +76,20 @@ test("a supported runtime preserves the existing direct-dependency freshness con
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("SQLite compatibility matrix cannot select a runtime below the security floor", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/sqlite-runtime.yml", import.meta.url),
+    "utf8",
+  );
+  // The checked-in matrix uses a JSON-compatible YAML flow sequence. Restrict
+  // the admission check to exact versions and caret ranges with exact floors.
+  const match = /^\s*node:\s*(\[[^\r\n]+\])\s*$/mu.exec(workflow);
+  assert.ok(match, "missing SQLite runtime matrix");
+  const versions = JSON.parse(match[1]);
+  assert.ok(Array.isArray(versions) && versions.length > 0);
+  for (const spec of versions) {
+    assert.match(spec, /^\^?\d+\.\d+\.\d+$/u);
+    assert.equal(guard.nodeRuntimeProblem(spec.replace(/^\^/u, "")), null, spec);
+  }
+});
