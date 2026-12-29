@@ -887,6 +887,11 @@ pre code {
   color: var(--ink);
   text-decoration: underline;
 }
+.contents a[aria-current="location"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
 .article {
   max-width: 760px;
   min-width: 0;

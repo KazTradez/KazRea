@@ -122,6 +122,128 @@ async function initializeWebsite() {
 
   initializeLinkedDetails();
 
+  // Keep the authored in-page links native. Only their current-location
+  // presentation follows the visible article section; no scroll, focus,
+  // hash/history, persisted preference or network action is taken here.
+  function initializeContentsLocation() {
+    const fragmentId = (fragment) => {
+      if (!fragment?.startsWith("#") || fragment.length === 1) return null;
+      try {
+        return decodeURIComponent(fragment.slice(1));
+      } catch {
+        return null;
+      }
+    };
+    const groups = Array.from(document.querySelectorAll("nav.contents"))
+      .map((nav) => {
+        const article = nav
+          .closest(".article-layout")
+          ?.querySelector("article.article");
+        const seen = new Set();
+        const entries = [];
+        if (article) {
+          for (const link of nav.querySelectorAll('a[href^="#"]')) {
+            const id = fragmentId(link.getAttribute("href"));
+            if (id === null) continue;
+            const target = document.getElementById(id);
+            if (
+              target === null ||
+              !article.contains(target) ||
+              !target.matches("section[id]") ||
+              seen.has(target)
+            ) {
+              continue;
+            }
+            seen.add(target);
+            entries.push({ link, target, id });
+          }
+        }
+        return { entries, current: undefined };
+      })
+      .filter((group) => group.entries.length > 0);
+    if (groups.length === 0) return;
+
+    let requested = fragmentId(window.location.hash);
+    const currentLocation = (entries, viewport, atEnd, hashId) => {
+      const visible = [];
+      for (const entry of entries) {
+        const { top, bottom } = entry.target.getBoundingClientRect();
+        if (
+          Number.isFinite(top) &&
+          Number.isFinite(bottom) &&
+          bottom > top &&
+          bottom > 0 &&
+          top < viewport
+        ) {
+          visible.push({ ...entry, top, bottom });
+        }
+      }
+      if (visible.length === 0) return null;
+      // A hash jump can land a short section below the reading line.
+      // Acknowledge it only when actually visible, once, then follow scrolling.
+      const explicit =
+        hashId === null ? null : visible.find((entry) => entry.id === hashId);
+      if (explicit) return explicit.link;
+      visible.sort((a, b) => a.top - b.top);
+      if (atEnd) return visible.at(-1).link;
+      const readingLine = Math.min(128, viewport / 4);
+      const crossing = visible
+        .filter((entry) => entry.top <= readingLine && entry.bottom > readingLine)
+        .at(-1);
+      return (
+        crossing ||
+        visible.find((entry) => entry.top > readingLine) ||
+        visible.at(-1)
+      ).link;
+    };
+
+    const update = () => {
+      const viewport = window.innerHeight;
+      if (!Number.isFinite(viewport) || viewport <= 0) return;
+      const hashId = requested;
+      requested = null;
+      const atEnd =
+        window.scrollY > 0 &&
+        window.scrollY + viewport >= document.documentElement.scrollHeight - 2;
+      for (const group of groups) {
+        const next = currentLocation(group.entries, viewport, atEnd, hashId);
+        if (group.current === next) continue;
+        for (const { link } of group.entries) {
+          if (link === next) {
+            link.setAttribute("aria-current", "location");
+          } else if (link.getAttribute("aria-current") === "location") {
+            link.removeAttribute("aria-current");
+          }
+        }
+        group.current = next;
+      }
+    };
+
+    // Scroll handlers can fire frequently. Read geometry at most once per
+    // short interval and use the latest viewport, without a persistent poll.
+    let pending = false;
+    const schedule = () => {
+      if (pending) return;
+      pending = true;
+      window.setTimeout(() => {
+        pending = false;
+        update();
+      }, 80);
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("pageshow", schedule);
+    window.addEventListener("load", schedule);
+    window.addEventListener("hashchange", () => {
+      requested = fragmentId(window.location.hash);
+      schedule();
+    });
+    document.addEventListener("toggle", schedule, true);
+    update();
+  }
+
+  initializeContentsLocation();
+
   function initializeBackToTop() {
     const link = document.querySelector(".back-to-top");
     if (link === null) return;
