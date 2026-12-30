@@ -23,6 +23,12 @@ button.addEventListener("click", async () => {
     ) {
       throw new Error("Invalid notes data; no CSV was exported.");
     }
+    // CSV quoting preserves literal field boundaries, but does not stop
+    // spreadsheet programs interpreting a leading formula marker. Refuse
+    // the demo export rather than change the authored note text.
+    if (notes.some((note) => /^\s*[=+\-@＝＋－＠\t\r\n]/u.test(note.title))) {
+      throw new Error("A note title could be interpreted as a spreadsheet formula; no CSV was exported.");
+    }
     const quote = (value) => `"${String(value).replaceAll('"', '""')}"`;
     const csv =
       [
