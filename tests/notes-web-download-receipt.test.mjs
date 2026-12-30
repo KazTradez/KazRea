@@ -61,3 +61,37 @@ test("failed handoff releases its URL; retry reports a request, not a saved file
   [...timers.keys()][0]();
   assert.deepEqual(revoked, ["blob:fixture-1", "blob:fixture-2"]);
 });
+
+test("spreadsheet-like titles refuse the entire CSV without changing notes, then permit retry", async () => {
+  const blobs = [];
+  let downloads = 0, click, notes;
+  const status = {};
+  const button = { addEventListener: (_, fn) => { click = fn; } };
+  runInNewContext(script, {
+    AbortController, Blob,
+    URL: {
+      createObjectURL(blob) { blobs.push(blob); return "blob:synthetic"; },
+      revokeObjectURL() {},
+    },
+    document: {
+      querySelector: (id) => id === "#export" ? button : status,
+      createElement: () => ({ click() { downloads++; } }),
+    },
+    window: { setTimeout() { return 1; }, clearTimeout() {} },
+    fetch: async () => ({ ok: true, json: async () => ({ notes }) }),
+  });
+  for (const title of ["=1", "+1", "-1", "@name", "＝1", "＋1", "－1", "＠name",
+    "  =1", "\uFEFF=1", "\tplain", "\rplain", "\nplain", " \tplain"]) {
+    notes = [{ id: 1, title: "Ordinary note" }, { id: 2, title }];
+    await click();
+    assert.match(status.textContent, /spreadsheet formula; no CSV was exported/);
+    assert.equal(blobs.length, 0);
+    assert.equal(downloads, 0);
+    assert.equal(button.disabled, false);
+  }
+  notes = [{ id: 1, title: 'Ordinary, "quoted" note' }, { id: 2, title: "A + B" }];
+  await click();
+  assert.equal(downloads, 1);
+  assert.equal(blobs.length, 1);
+  assert.equal(await blobs[0].text(), 'id,title\n1,"Ordinary, ""quoted"" note"\n2,"A + B"\n');
+});
