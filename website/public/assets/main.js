@@ -1,5 +1,23 @@
 async function initializeWebsite() {
-  const { t } = await import("./i18n.js");
+  // Interactive controls must work even if the optional translation module
+  // is delayed or unavailable. Keep authored labels as the local fallback.
+  let t = (message, values = {}) =>
+    message.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g, (match, key) =>
+      Object.hasOwn(values, key) ? String(values[key]) : match,
+    );
+
+  async function initializeTranslations() {
+    try {
+      const translator = await import("./i18n.js");
+      if (typeof translator.t !== "function") {
+        throw new Error("Invalid website translator");
+      }
+      t = translator.t;
+    } catch {
+      // A missing module must not disable copy, contents or native links.
+      console.error("Website translations unavailable; using authored labels.");
+    }
+  }
 
   function initializeCopyButtons() {
     let latest = 0;
@@ -297,6 +315,7 @@ async function initializeWebsite() {
     }
   }
 
+  await initializeTranslations();
   return initializeGitHubStars();
 }
 

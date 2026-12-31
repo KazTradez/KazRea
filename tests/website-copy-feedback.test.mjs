@@ -5,18 +5,24 @@ import { runInNewContext } from "node:vm";
 
 // Run the website entry point with an inert DOM, clipboard and translation module.
 const source = readFileSync(new URL("../website/public/assets/main.js", import.meta.url), "utf8");
-async function fixture(selectionAvailable = true) {
+async function fixture(selectionAvailable = true, translation = "normal") {
   const buttons = ["A", "B"].map((id) => ({
     id, textContent: "Copy", getAttribute() { return id; },
     addEventListener(_, fn) { this.click = fn; },
   }));
   const status = { textContent: "" };
   const targets = Object.fromEntries(buttons.map(({id}) => [id, { textContent: id, closest: () => null }]));
-  const writes = [], timers = new Map(), selected = [];
+  const writes = [], timers = new Map(), selected = [], logs = [];
+  let finishTranslation;
+  const translationGate = new Promise((resolve) => { finishTranslation = resolve; });
   let timer = 0;
-  const sourceWithTranslator = source.replace('await import("./i18n.js")', '({ t: (text) => text })');
+  const moduleResult = translation === "failed"
+    ? 'await Promise.reject(new Error("synthetic translation failure"))'
+    : translation === "delayed" ? "await translationGate" : '({ t: (text) => text })';
+  const sourceWithTranslator = source.replace('await import("./i18n.js")', moduleResult);
   assert.notEqual(sourceWithTranslator, source);
-  await runInNewContext(sourceWithTranslator, {
+  const initialized = runInNewContext(sourceWithTranslator, {
+    translationGate, console: {error: (...args) => logs.push(args)},
     document: {
       querySelectorAll: (s) => s === "[data-copy]" ? buttons : [], querySelector: () => null,
       getElementById: (s) => s === "copy-status" ? status : targets[s],
@@ -30,7 +36,8 @@ async function fixture(selectionAvailable = true) {
     },
     navigator: { clipboard: { writeText: (s) => new Promise((resolve, reject) => writes.push({s, resolve, reject})) } },
   });
-  return {buttons, status, writes, selected, timers};
+  if (translation !== "delayed") await initialized;
+  return {buttons, status, writes, selected, timers, logs, initialized, finishTranslation};
 }
 
 test("older clipboard refusal cannot select the wrong snippet after a newer click", async () => {
@@ -68,4 +75,35 @@ test("a browser without a selection cannot confirm a manual copy", async () => {
   const {buttons:[a], writes, status} = await fixture(false);
   const attempt=a.click(); writes[0].reject(); await attempt;
   assert.equal(a.textContent,"Copy"); assert.equal(status.textContent,"");
+});
+
+test("the copy workflow remains available when the optional translation import fails", async () => {
+  const {buttons:[a], writes, status, logs} = await fixture(true, "failed");
+  assert.equal(typeof a.click, "function");
+  const attempt = a.click();
+  writes[0].resolve();
+  await attempt;
+  assert.equal(a.textContent, "Copied");
+  assert.equal(status.textContent, "Code copied to clipboard.");
+  assert.equal(logs.length, 1);
+});
+
+test("copy works immediately while translation is delayed, then uses the loaded labels", async () => {
+  const {buttons:[a,b], writes, status, initialized, finishTranslation} = await fixture(true, "delayed");
+  try {
+    assert.equal(typeof a.click, "function", "initialization must not wait for translations");
+    const before = a.click();
+    writes[0].resolve();
+    await before;
+    assert.equal(a.textContent, "Copied");
+    assert.equal(status.textContent, "Code copied to clipboard.");
+  } finally {
+    finishTranslation({t: text => "Translated: " + text});
+    await initialized;
+  }
+  const after = b.click();
+  writes[1].resolve();
+  await after;
+  assert.equal(b.textContent, "Translated: Copied");
+  assert.equal(status.textContent, "Translated: Code copied to clipboard.");
 });
