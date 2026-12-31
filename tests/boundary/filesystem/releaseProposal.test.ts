@@ -23,6 +23,7 @@ const execute = promisify(execFile);
 const require = createRequire(import.meta.url);
 let upstream: typeof import("release-please");
 let githubRuntime: typeof import("release-please/build/src/github.js");
+let githubApiRuntime: typeof import("release-please/build/src/github-api.js");
 const baseline = "a".repeat(40);
 const latest = "b".repeat(40);
 const silent = {
@@ -36,6 +37,7 @@ const silent = {
 beforeAll(async () => {
   upstream = await import("release-please");
   githubRuntime = require("release-please/build/src/github.js");
+  githubApiRuntime = require("release-please/build/src/github-api.js");
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -68,6 +70,7 @@ type CommitRecord = {
   message: string;
   files: string[];
   pullRequests?: ReturnType<typeof associatedPullRequest>[];
+  author?: { name: string; email: string; user: { login: string } };
 };
 type HistoryVariables = {
   num: number;
@@ -100,6 +103,7 @@ function historyPage(
               nodes: selected.map((commit) => ({
                 sha: commit.sha,
                 message: commit.message,
+                author: commit.author,
                 associatedPullRequests: {
                   nodes: (
                     commit.pullRequests ??
@@ -352,10 +356,32 @@ it("builds the root Node proposal without commit-file lookups and retains extra-
 });
 
 it("keeps real associated PR metadata, body overrides and attribution", async () => {
-  const fixture = await releaseFixture({ pullRequest: true });
+  const author = {
+    name: "Fixture Author",
+    email: "fixture@example.invalid",
+    user: { login: "fixture-author" },
+  };
+  const fixture = await releaseFixture({
+    pullRequest: true,
+    config: { "include-commit-authors": true },
+    commits: [
+      {
+        sha: latest,
+        message: "fix: direct change",
+        files: ["docs/changed.md"],
+        author,
+      },
+      {
+        sha: baseline,
+        message: "chore: release 6.7.0",
+        files: ["package.json"],
+      },
+    ],
+  });
   const candidates = await fixture.manifest.buildPullRequests();
   const body = candidates[0]?.body.toString();
   expect(body).toContain("attributed override");
+  expect(body).toContain("@fixture-author");
   expect(body).toContain("https://github.com/fixture/rea/issues/42");
   expect(body).not.toContain("direct change");
   const commits = [];
@@ -371,6 +397,11 @@ it("keeps real associated PR metadata, body overrides and attribution", async ()
     files: ["src/feature.ts"],
   });
   expect(commits[0]?.files).toEqual(["src/feature.ts"]);
+  expect(commits[0]?.author).toEqual({
+    name: author.name,
+    email: author.email,
+    username: author.user.login,
+  });
   expect(fixture.pages.at(-1)?.includeFiles).toBe(true);
 });
 
@@ -658,7 +689,11 @@ it.each([
       "10",
       "10",
     ]);
-    expect(fixture.pages[1]).toEqual(fixture.pages[2]);
+    // Preserve upstream's adaptive batch reduction only for HTTP 502.
+    expect(fixture.pages[2]).toEqual({
+      ...fixture.pages[1],
+      num: status === 502 ? 5 : 10,
+    });
     expect(fixture.historyQueries[1]).toBe(fixture.historyQueries[2]);
     expect(sleep.mock.calls).toEqual([[1000]]);
   },
@@ -667,6 +702,9 @@ it.each([
 it("does not retry canonical internal errors outside commit-history reads", async () => {
   const sleep = vi
     .spyOn(githubRuntime, "sleepInMs")
+    .mockResolvedValue(undefined);
+  const releaseSleep = vi
+    .spyOn(githubApiRuntime, "sleepInMs")
     .mockResolvedValue(undefined);
   const fixture = await releaseFixture({ releaseFailures: [[internalError]] });
   await expect(fixture.manifest.createPullRequests()).rejects.toMatchObject({
@@ -678,6 +716,7 @@ it("does not retry canonical internal errors outside commit-history reads", asyn
     fixture.requests.filter((request) => request.pathname === "/graphql"),
   ).toHaveLength(1);
   expect(sleep).not.toHaveBeenCalled();
+  expect(releaseSleep).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -736,6 +775,7 @@ it("exhausts bounded history retries without creating a partial proposal", async
   });
   expect(fixture.pages).toHaveLength(6);
   expect(fixture.pages.every((page) => page.cursor === undefined)).toBe(true);
+  expect(fixture.pages.every((page) => page.num === 10)).toBe(true);
   expect(sleep.mock.calls).toEqual([[1000], [2000], [4000], [8000], [16000]]);
   expect(
     fixture.requests.every(
@@ -799,9 +839,9 @@ const releasePatchFixture = async () => {
     require.resolve("release-please/package.json"),
   );
   const source = fileURLToPath(new URL("../../../", import.meta.url));
-  const patchPath = join(project, "patches/release-please+17.3.0.patch");
+  const patchPath = join(project, "patches/release-please+17.13.1.patch");
   const patch = await readFile(
-    join(source, "patches/release-please+17.3.0.patch"),
+    join(source, "patches/release-please+17.13.1.patch"),
     "utf8",
   );
   const members = [...patch.matchAll(/^\+\+\+ b\/(.+)$/gmu)].map((match) => {
@@ -883,7 +923,7 @@ it("rejects a different dependency version before patching", async () => {
     JSON.stringify({ version: "17.4.0" }),
   );
   await expect(applyReleasePleasePatch(fixture)).rejects.toThrow(
-    "requires release-please 17.3.0",
+    "requires release-please 17.13.1",
   );
 });
 
