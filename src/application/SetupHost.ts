@@ -21,9 +21,9 @@ import {
   type SetupRegistrationPrewarm,
 } from "./SetupRegistrationPrewarm.js";
 import {
-  SUPPORTED_NODE_VERSION_PROSE,
   javaScriptRuntime,
-  supportsNodeVersion,
+  runtimeSupportRemediation,
+  supportsJavaScriptRuntime,
 } from "../domain/runtimeVersion.js";
 import {
   runDoctor,
@@ -152,11 +152,16 @@ export const filterClientsNeedingConfigure = async (
   return detectedClients.filter((_, index) => needs[index]);
 };
 
-/** Refuse a Node.js runtime REA does not support before any setup work. */
-export const hostRemediation = (host: SetupHost): string | undefined =>
-  supportsNodeVersion(host.nodeVersion)
+/** Refuse an unsupported JavaScript runtime before any setup work. */
+export const hostRemediation = (host: SetupHost): string | undefined => {
+  const runtime = javaScriptRuntime({
+    node: host.nodeVersion,
+    bun: host.bunVersion,
+  });
+  return supportsJavaScriptRuntime(runtime)
     ? undefined
-    : `Install ${SUPPORTED_NODE_VERSION_PROSE} and rerun setup.`;
+    : `${runtimeSupportRemediation(runtime)} and rerun setup.`;
+};
 
 /** Production setup effects for Hopper, agent configuration, and the canonical skill directory. */
 export const systemSetupHost = (
@@ -221,6 +226,9 @@ export const systemSetupHost = (
     ...registration,
     prewarmRegistrationRunner,
     nodeVersion: process.versions.node,
+    ...(process.versions.bun === undefined
+      ? {}
+      : { bunVersion: process.versions.bun }),
     macosVersion: () => doctorHost.macosVersion(),
     linuxDistribution,
     close: () => cleanup.close(),

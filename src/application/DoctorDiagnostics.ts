@@ -1,5 +1,5 @@
 import {
-  SUPPORTED_NODE_VERSION_PROSE,
+  runtimeSupportRemediation,
   supportsJavaScriptRuntime,
 } from "../domain/runtimeVersion.js";
 import { hopperLauncherDiscovery } from "./HopperLauncherDiscovery.js";
@@ -96,7 +96,7 @@ export const doctorHealthy = (
 /** Runtime support follows the shared rule, which judges Bun by its Node.js compatibility. */
 const nodeCheck = ({ runtime }: DoctorHost): DoctorCheck => {
   const failure = {
-    remediation: `Install ${SUPPORTED_NODE_VERSION_PROSE}.`,
+    remediation: `${runtimeSupportRemediation(runtime)}.`,
     classification: "missing_dependency",
   } as const;
   if (runtime.id === "node")

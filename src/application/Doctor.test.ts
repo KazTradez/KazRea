@@ -443,25 +443,30 @@ describe("doctor MCP startup readiness", () => {
 });
 
 describe("doctor runtime check", () => {
-  it("reports Node 25 as unsupported", async () => {
-    const result = await runDoctor(
-      undefined,
-      host({ runtime: { id: "node", version: "25.1.0" } }),
-    );
+  it.each(["22.23.4", "24.22.1", "26.15.0", "25.1.0"])(
+    "reports Node %s as unsupported",
+    async (version) => {
+      const result = await runDoctor(
+        undefined,
+        host({ runtime: { id: "node", version } }),
+      );
 
-    expect(result.healthy).toBe(false);
-    expect(result.checks).toContainEqual(
-      expect.objectContaining({
-        name: "node",
-        ok: false,
-        detail: "25.1.0",
-        details: { runtime: "node", version: "25.1.0" },
-        classification: "missing_dependency",
-      }),
-    );
-  });
+      expect(result.healthy).toBe(false);
+      expect(result.checks).toContainEqual(
+        expect.objectContaining({
+          name: "node",
+          ok: false,
+          detail: version,
+          details: { runtime: "node", version },
+          classification: "missing_dependency",
+          remediation: `Install ${SUPPORTED_NODE_VERSION_PROSE}.`,
+        }),
+      );
+    },
+  );
 
   it.each([
+    { compatibility: "24.22.1", ok: true },
     { compatibility: "26.12.1", ok: true },
     { compatibility: "26.12.0", ok: false },
     { compatibility: "25.1.0", ok: false },
@@ -484,6 +489,9 @@ describe("doctor runtime check", () => {
           name: "node",
           ok,
           classification: ok ? "healthy" : "missing_dependency",
+          ...(ok
+            ? {}
+            : { remediation: expect.stringContaining("Use a Bun release") }),
           details: {
             runtime: "bun",
             version: "1.4.2",

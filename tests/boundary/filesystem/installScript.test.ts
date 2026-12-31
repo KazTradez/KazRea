@@ -24,7 +24,7 @@ const execFileAsync = promisify(execFile);
 const UNSUPPORTED_NODE_RECOVERY_LINUX_X64 =
   "REA installation failed: Node.js 20.0.0 is unsupported.\n" +
   "\n" +
-  "REA requires Node.js 22.x (>=22.23.4), 24.x (>=24.22.1), or 26.12.1+. Install one via:\n" +
+  "REA requires Node.js 22.x (>=22.24.0), 24.x (>=24.24.0), or 26.15.1+. Install one via:\n" +
   "  nvm:  nvm install 24 && nvm use 24      (https://github.com/nvm-sh/nvm)\n" +
   "  fnm:  fnm install 24 && fnm use 24      (https://github.com/Schniz/fnm)\n" +
   "  Direct download for linux/x64:\n" +
@@ -32,7 +32,14 @@ const UNSUPPORTED_NODE_RECOVERY_LINUX_X64 =
   "Then rerun this installer.\n";
 
 describe("installer Node.js admission", { timeout: 20_000 }, () => {
-  it.each(["22.23.4", "24.22.1", "26.12.1", "26.13.0", "24.22.1+build.5"])(
+  it.each([
+    "22.24.0",
+    "24.24.0",
+    "26.15.1",
+    "26.16.0",
+    "27.0.0",
+    "24.24.0+build.5",
+  ])(
     "accepts supported Node %s without installing or replacing it",
     async (version) => {
       const fixture = await createFixture();
@@ -50,12 +57,17 @@ describe("installer Node.js admission", { timeout: 20_000 }, () => {
   it.each([
     "22.19.0",
     "22.23.3",
+    "22.23.4",
     "24.11.0",
     "24.22.0",
+    "24.22.1",
+    "24.23.99",
     "23.0.0",
     "26.0.0",
     "26.12.0",
-    "26.12.1-rc.1",
+    "26.12.1",
+    "26.15.0",
+    "26.15.1-rc.1",
   ])("rejects unsupported Node %s before invoking npm", async (version) => {
     const fixture = await createFixture();
     await expect(
@@ -559,7 +571,7 @@ const createFixture = async (): Promise<InstallerFixture> => {
     executable(
       join(bin, "node"),
       `#!/bin/sh
-if [ "$1" = "-p" ]; then printf '%s\n' "\${FAKE_NODE_VERSION:-24.22.1}"; else exec ${shellQuote(process.execPath)} "$@"; fi
+if [ "$1" = "-p" ]; then printf '%s\n' "\${FAKE_NODE_VERSION:-24.24.0}"; else exec ${shellQuote(process.execPath)} "$@"; fi
 `,
     ),
     executable(

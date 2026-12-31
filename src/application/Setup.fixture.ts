@@ -31,7 +31,8 @@ export class FakeSetupHost implements SetupHost {
   }
   registrationCommand: readonly string[];
   registrationCommandBlocker?: string;
-  nodeVersion = "24.22.1";
+  nodeVersion = "24.24.0";
+  bunVersion?: string;
   version: string | undefined = "14.5";
   distribution: LinuxDistribution | undefined;
   hopper: string | undefined;

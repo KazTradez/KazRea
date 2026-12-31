@@ -15,18 +15,52 @@ import { setupCleanupError, SetupCleanupOwner } from "./SetupCleanupOwner.js";
 import { ProviderCleanupError } from "../domain/providerCleanupError.js";
 
 describe("setup workflow", () => {
-  it("rejects Node 25 before applying setup actions", async () => {
-    const host = new FakeSetupHost();
-    host.nodeVersion = "25.1.0";
-    host.clients = [{ name: "codex", configPath: "/codex.toml" }];
+  it.each(["25.1.0", "22.23.4", "24.22.1", "26.15.0"])(
+    "rejects Node %s before applying setup actions",
+    async (version) => {
+      const host = new FakeSetupHost();
+      host.nodeVersion = version;
+      host.clients = [{ name: "codex", configPath: "/codex.toml" }];
 
+      const result = await runSetup(
+        { ...options(true, true), installSkill: true, clientIds: ["codex"] },
+        host,
+      );
+
+      expect(result.status).toBe("needs_human");
+      expect(result.appliedActions).toEqual([]);
+      expect(host.hopperInstalls).toBe(0);
+      expect(host.configurations).toBe(0);
+      expect(host.skillInstalls).toBe(0);
+    },
+  );
+
+  it("preserves the existing Bun compatibility admission in setup", async () => {
+    const host = new FakeSetupHost();
+    host.nodeVersion = "26.12.1";
+    host.bunVersion = "1.4.2";
+    host.hopper = "/Applications/Hopper";
+    host.skill = "unchanged";
+    host.clients = [{ name: "codex", configPath: "/codex.toml" }];
     const result = await runSetup(
-      { ...options(true, true), installSkill: true, clientIds: ["codex"] },
+      { ...options(true), clientIds: ["codex"] },
       host,
     );
+    expect(result.status).toBe("ready");
+    expect(host.configurations).toBe(1);
+  });
 
+  it("refuses unsupported Bun compatibility before applying setup actions", async () => {
+    const host = new FakeSetupHost();
+    host.nodeVersion = "26.12.0";
+    host.bunVersion = "1.4.2";
+    const result = await runSetup(
+      { ...options(true), installSkill: true },
+      host,
+    );
     expect(result.status).toBe("needs_human");
     expect(result.appliedActions).toEqual([]);
+    expect(result.remediation).toContain("Use a Bun release");
     expect(host.hopperInstalls).toBe(0);
     expect(host.configurations).toBe(0);
     expect(host.skillInstalls).toBe(0);

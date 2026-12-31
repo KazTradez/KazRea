@@ -62,7 +62,7 @@ it("setup prewarms the pinned runner cache once after configuring clients", asyn
     ...systemSetupHost(doctor, packageRunnerEnvironment),
     // The host reports the developer machine's Node; pin a supported one
     // so readiness does not depend on the local runtime.
-    nodeVersion: "24.22.1",
+    nodeVersion: "24.24.0",
     detectedClients: () => Promise.resolve([client]),
     supportedClients: () => Promise.resolve([client]),
     prewarmRegistrationRunner: () => {
@@ -106,7 +106,7 @@ it("keeps setup ready when registration prewarm fails, with a warning progress e
     ...systemSetupHost(doctor, packageRunnerEnvironment),
     // The host reports the developer machine's Node; pin a supported one
     // so readiness does not depend on the local runtime.
-    nodeVersion: "24.22.1",
+    nodeVersion: "24.24.0",
     detectedClients: () => Promise.resolve([client]),
     supportedClients: () => Promise.resolve([client]),
     prewarmRegistrationRunner: () =>
@@ -160,7 +160,7 @@ it("setup omits the prewarm summary when the host offers no capability", async (
     ...hostWithoutPrewarm,
     // The host reports the developer machine's Node; pin a supported one
     // so readiness does not depend on the local runtime.
-    nodeVersion: "24.22.1",
+    nodeVersion: "24.24.0",
     detectedClients: () => Promise.resolve([client]),
     supportedClients: () => Promise.resolve([client]),
   };
@@ -196,7 +196,7 @@ it("setup skips prewarm when no client registration was applied", async () => {
   let prewarmCalls = 0;
   const host = {
     ...systemSetupHost(doctor, packageRunnerEnvironment),
-    nodeVersion: "24.22.1",
+    nodeVersion: "24.24.0",
     detectedClients: () => Promise.resolve([client]),
     supportedClients: () => Promise.resolve([client]),
     prewarmRegistrationRunner: () => {

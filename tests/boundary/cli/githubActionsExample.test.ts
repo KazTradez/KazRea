@@ -61,7 +61,7 @@ it("keeps the example manually triggered, least-privileged, pinned and failure-p
     job.steps.find((step) => step.uses?.startsWith("actions/setup-node@"))
       ?.with,
   ).toMatchObject({
-    "node-version": "24.22.1",
+    "node-version": "24.24.0",
   });
   for (const step of job.steps) {
     expect(step["continue-on-error"]).toBeUndefined();

@@ -5,10 +5,10 @@ selected local SQLite database snapshot without an active native analysis
 target. Use it to understand application storage, configuration or retained
 database evidence. No separate SQLite installation is required.
 
-This operation requires Node.js 24.x >=24.15 or 26+ with the native
-`DatabaseSync.limits` API. The worker verifies that capability before querying
-the copied database. Other REA features retain their published Node.js 22.x,
-24.x or 26+ requirements.
+This operation requires the native `DatabaseSync.limits` API (available from
+Node.js 24.x >=24.15 or 26+). The worker verifies that capability before querying
+the copied database. This is an API capability floor, not a security support
+statement: use a [supported, patched REA runtime](installation.md) as well.
 
 `rea capabilities` reports `inspect_sqlite_database` availability and the
 runtime requirement without opening a database. Unsupported runtimes show

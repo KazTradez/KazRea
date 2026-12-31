@@ -899,11 +899,11 @@ rea --version --json
 {
   "name": "rea-agents",
   "version": "6.7.0",
-  "runtime": { "id": "node", "version": "24.22.1" },
+  "runtime": { "id": "node", "version": "24.24.0" },
   "platform": "linux",
   "architecture": "x64",
   "supported_runtime": {
-    "range": "^22.23.4 || ^24.22.1 || >=26.12.1",
+    "range": "^22.24.0 || ^24.24.0 || >=26.15.1",
     "satisfied": true
   }
 }
@@ -916,7 +916,7 @@ rea --version --json
 | `runtime.version`                    | Version of that runtime.                                                                                       |
 | `runtime.node_compatibility_version` | Bun only: the Node.js version it reports compatibility with.                                                   |
 | `platform`, `architecture`           | Node.js `process.platform` and `process.arch`, such as `linux` and `x64`.                                      |
-| `supported_runtime.range`            | Supported Node.js range.                                                                                       |
+| `supported_runtime.range`            | Supported Node.js range, or the existing Node API compatibility range when executing on Bun.                   |
 | `supported_runtime.satisfied`        | Whether this runtime is supported, judged as `rea doctor` judges it; Bun by its Node.js compatibility version. |
 
 The field names are stable. The report contains no paths, environment values,

@@ -14,6 +14,9 @@ describe("release configuration", () => {
     expect(await readJson("package.json")).toMatchObject({
       engines: { node: SUPPORTED_NODE_VERSION_RANGE },
     });
+    expect(await readJson("package-lock.json")).toMatchObject({
+      packages: { "": { engines: { node: SUPPORTED_NODE_VERSION_RANGE } } },
+    });
   });
 
   it("updates every package-version artifact in release PRs", async () => {

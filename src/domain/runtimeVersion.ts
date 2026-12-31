@@ -1,13 +1,21 @@
 import { satisfies } from "semver";
 
-/** Supported runtime range, kept in sync with the published package engines. */
-export const SUPPORTED_NODE_VERSION_RANGE = "^22.23.4 || ^24.22.1 || >=26.12.1";
+/** Supported Node.js security floors, kept in sync with published package engines.
+ * Node 22/24 security releases: 2026-12-09; Node 26 JSON parser fix: 2026-12-17.
+ * The existing 26+ admission policy does not establish future-major test or security coverage.
+ */
+export const SUPPORTED_NODE_VERSION_RANGE = "^22.24.0 || ^24.24.0 || >=26.15.1";
+
+/** Bun uses JavaScriptCore rather than V8. Preserve the existing Node API
+ * compatibility floor; a reported compatibility version is not a Bun security guarantee. */
+export const SUPPORTED_BUN_NODE_COMPATIBILITY_RANGE =
+  "^22.23.4 || ^24.22.1 || >=26.12.1";
 
 /** Human-readable form of {@link SUPPORTED_NODE_VERSION_RANGE} for remediation. */
 export const SUPPORTED_NODE_VERSION_PROSE =
-  "Node.js 22.x (>=22.23.4), 24.x (>=24.22.1), or 26.12.1+";
+  "Node.js 22.x (>=22.24.0), 24.x (>=24.24.0), or 26.15.1+";
 
-/** Return whether a Node.js version satisfies REA's tested runtime families. */
+/** Return whether a Node.js version satisfies REA's published runtime range. */
 export const supportsNodeVersion = (version: string): boolean =>
   satisfies(version, SUPPORTED_NODE_VERSION_RANGE);
 
@@ -33,10 +41,25 @@ export const javaScriptRuntime = (versions: {
         nodeCompatibilityVersion: versions.node,
       };
 
-/** Bun is supported when its reported Node.js compatibility version is. */
+/** The range that actually governs this runtime, including Bun's compatibility. */
+export const supportedRuntimeRange = (runtime: JavaScriptRuntime): string =>
+  runtime.id === "node"
+    ? SUPPORTED_NODE_VERSION_RANGE
+    : SUPPORTED_BUN_NODE_COMPATIBILITY_RANGE;
+
+/** Node security floors and Bun API compatibility are distinct policies. */
 export const supportsJavaScriptRuntime = (
   runtime: JavaScriptRuntime,
 ): boolean =>
-  supportsNodeVersion(
+  satisfies(
     runtime.id === "node" ? runtime.version : runtime.nodeCompatibilityVersion,
+    supportedRuntimeRange(runtime),
   );
+
+/** Shared runtime-specific recovery advice, without final punctuation. */
+export const runtimeSupportRemediation = (
+  runtime: JavaScriptRuntime,
+): string =>
+  runtime.id === "node"
+    ? `Install ${SUPPORTED_NODE_VERSION_PROSE}`
+    : `Use a Bun release reporting Node.js compatibility in ${SUPPORTED_BUN_NODE_COMPATIBILITY_RANGE}, or install ${SUPPORTED_NODE_VERSION_PROSE}`;

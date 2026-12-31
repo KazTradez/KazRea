@@ -1596,11 +1596,12 @@ equivalent entry point. Setup run through `npx` registers
 `cmd.exe /d /c` so clients can start the runner's command shim. Neither
 registration points into the runner's temporary package cache.
 
-REA supports Node.js 22.x (>=22.23.4), 24.x (>=24.22.1), and 26.12.1+. Node.js 23, 25, earlier 26.x releases, and prereleases are unsupported. It uses the npm already paired with that runtime and never upgrades Node.js, npm, or Homebrew.
+REA supports Node.js 22.x (>=22.24.0), 24.x (>=24.24.0), and 26.15.1+. The floors incorporate the [9 December 2026 security releases](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) and the [26.15.1 JSON parser fix](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability). Node.js 23, 25, lower patches in the supported lines, and prereleases are unsupported. Admission of later stable majors does not establish their security or test coverage. REA uses the npm already paired with that runtime and never upgrades Node.js, npm, or Homebrew.
 
 When REA runs on Bun, the `rea doctor` `node` check reports the Bun version and
 the Node.js compatibility version Bun declares, and passes when that
-compatibility version is in the supported range. Bun does not enforce the V8
+compatibility version is in the existing API compatibility range (`^22.23.4 || ^24.22.1 || >=26.12.1`).
+Bun uses JavaScriptCore rather than Node's V8; these compatibility numbers do not establish Bun security coverage. REA setup applies the same runtime-specific checks. Bun does not enforce the V8
 heap flags REA gives its owned helper processes, so Evidence that reports those
 limits on Node.js records them as unavailable under Bun. On Windows, the owned
 Job Object of each JavaScript helper (source analyzer, source-map codec and HAR

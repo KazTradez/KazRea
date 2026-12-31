@@ -181,7 +181,7 @@ testa o implementare. Comenzile CLI folosesc aceleași fluxuri de lucru.
 
 ## Ce poți analiza
 
-REA necesită Node.js 22.x (>=22.23.4), 24.x (>=24.22.1) sau 26.12.1+, plus npm.
+REA necesită Node.js 22.x (>=22.24.0), 24.x (>=24.24.0) sau 26.15.1+, plus npm.
 Uneltele suplimentare și platformele acceptate depind de ținta analizată:
 
 | Țintă                               | Ce returnează REA                                                                                                             | Cerințe și ghid                                                                                                                        |

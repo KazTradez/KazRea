@@ -106,7 +106,9 @@ export interface SetupHost {
   readonly registrationCommand: readonly string[];
   /** Why client registration cannot proceed from this host. */
   readonly registrationCommandBlocker?: string;
+  /** Node.js version, or the compatibility version when executing under Bun. */
   readonly nodeVersion: string;
+  readonly bunVersion?: string;
   macosVersion(): Promise<string | undefined>;
   linuxDistribution(): Promise<LinuxDistribution | undefined>;
   initialSetupState(scope?: DoctorScope): Promise<SetupInitialState>;
